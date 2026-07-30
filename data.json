@@ -1,0 +1,35 @@
+{
+  "status": {
+    "status": "built",
+    "timestamp": "2026-07-30T05:00:44.038889",
+    "build_date": "2026-07-30",
+    "mode": "cloud_static"
+  },
+  "job_ledger": {
+    "found": true,
+    "count": 0,
+    "rows": []
+  },
+  "followups": {
+    "count": 0,
+    "items": [],
+    "today": "2026-07-30"
+  },
+  "news_today": {
+    "found": false,
+    "date": "2026-07-30",
+    "content": "",
+    "message": "今日简报尚未生成"
+  },
+  "inspiration": {
+    "found": true,
+    "count": 0,
+    "items": []
+  },
+  "job_report": {
+    "found": false,
+    "date": "2026-07-30",
+    "content": "",
+    "message": "求职报告尚未生成"
+  }
+}

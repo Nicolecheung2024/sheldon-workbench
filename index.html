@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>谢耳朵的工作台</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; font-family: -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif; background: #f5f5f0; color: #2c2c2a; -webkit-font-smoothing: antialiased; }
+
+  .app {
+    display: grid;
+    grid-template-columns: 260px 1fr;
+    min-height: 100vh;
+    max-width: 1400px;
+    margin: 0 auto;
+    background: white;
+  }
+
+  /* === Sidebar === */
+  .sidebar {
+    background: #ffffff;
+    border-right: 1px solid #ece9e2;
+    padding: 20px 14px;
+    overflow-y: auto;
+    height: 100vh;
+  }
+  .sidebar-header {
+    padding: 12px 12px 18px;
+    border-bottom: 1px solid #f0ede8;
+    margin-bottom: 14px;
+  }
+  .sidebar-header .name { font-size: 17px; font-weight: 700; color: #2c2c2a; }
+  .sidebar-header .role { font-size: 12px; color: #888780; margin-top: 4px; }
+  .sidebar-header .meta { font-size: 11px; color: #b4b2a9; margin-top: 8px; display: flex; gap: 8px; }
+  .meta-pill { background: #f5f5f0; padding: 3px 8px; border-radius: 8px; }
+
+  .nav-list { list-style: none; }
+  .nav-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 12px; border-radius: 10px;
+    cursor: pointer; transition: background 0.15s;
+    font-size: 14px; font-weight: 500; color: #444441; margin-bottom: 3px;
+  }
+  .nav-item:hover { background: #f5f5f0; }
+  .nav-item.active { background: #3B6D11; color: white; }
+  .nav-item.active .nav-icon { background: rgba(255,255,255,0.18); }
+  .nav-icon {
+    width: 30px; height: 30px; border-radius: 9px;
+    background: #f5f5f0; display: flex; align-items: center; justify-content: center;
+    font-size: 15px; flex-shrink: 0;
+  }
+  .nav-badge {
+    margin-left: auto; font-size: 10px;
+    background: #D85A30; color: white; padding: 2px 6px;
+    border-radius: 8px; font-weight: 600;
+  }
+  .nav-item.active .nav-badge { background: rgba(255,255,255,0.25); }
+
+  .sidebar-footer {
+    margin-top: 20px; padding: 14px 12px;
+    background: #fafaf5; border-radius: 10px;
+    font-size: 11px; color: #888780; line-height: 1.8;
+  }
+  .sidebar-footer strong { color: #444441; display: block; margin-bottom: 4px; font-size: 12px; }
+
+  /* === Server status === */
+  .server-status {
+    margin-top: 12px; padding: 10px 12px;
+    border-radius: 10px; font-size: 11px;
+  }
+  .server-status.connected { background: #E1F5EE; color: #0F6E56; }
+  .server-status.disconnected { background: #FCEBEB; color: #A32D2D; }
+
+  /* === Main panel === */
+  .main {
+    background: #f5f5f0; overflow-y: auto; height: 100vh;
+  }
+  .topbar {
+    background: white; padding: 18px 28px;
+    border-bottom: 1px solid #ece9e2;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 5;
+  }
+  .topbar h1 { font-size: 19px; font-weight: 700; }
+  .topbar .date { font-size: 12px; color: #888780; }
+  .topbar .actions { display: flex; gap: 8px; }
+  .btn {
+    border: 1px solid #ece9e2; background: white;
+    padding: 7px 13px; border-radius: 8px;
+    font-size: 12px; cursor: pointer; color: #444441; font-family: inherit;
+  }
+  .btn:hover { background: #f5f5f0; }
+  .btn-primary { background: #3B6D11; color: white; border-color: #3B6D11; }
+  .btn-primary:hover { background: #27500A; }
+
+  .content { padding: 22px 28px 48px; }
+
+  /* Module sections */
+  .module-section { display: none; }
+  .module-section.active { display: block; }
+
+  /* Home overview */
+  .hero {
+    background: linear-gradient(135deg, #3B6D11 0%, #639922 100%);
+    color: white; padding: 24px; border-radius: 14px; margin-bottom: 18px;
+  }
+  .hero h2 { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+  .hero p { font-size: 13px; opacity: 0.9; line-height: 1.5; }
+  .hero-stats { display: flex; gap: 16px; margin-top: 14px; }
+  .hero-stat { background: rgba(255,255,255,0.18); padding: 7px 14px; border-radius: 10px; font-size: 12px; }
+  .hero-stat strong { font-weight: 700; }
+
+  /* Cards */
+  .card {
+    background: white; border-radius: 12px; padding: 18px;
+    margin-bottom: 14px; border: 1px solid #ece9e2;
+  }
+  .card h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .card h3 .h-icon {
+    width: 22px; height: 22px; border-radius: 6px;
+    background: #EAF3DE; color: #3B6D11;
+    display: flex; align-items: center; justify-content: center; font-size: 12px;
+  }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 768px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+  .metric {
+    background: white; border: 1px solid #ece9e2;
+    border-radius: 10px; padding: 14px;
+  }
+  .metric .label { font-size: 11px; color: #888780; margin-bottom: 4px; }
+  .metric .value { font-size: 22px; font-weight: 700; color: #2c2c2a; }
+  .metric .delta { font-size: 10px; color: #1D9E75; margin-top: 3px; }
+
+  /* Schedule */
+  .schedule-item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 0; border-bottom: 1px solid #f5f3ee;
+  }
+  .schedule-item:last-child { border-bottom: none; }
+  .time-badge {
+    background: #E1F5EE; color: #0F6E56;
+    padding: 5px 10px; border-radius: 8px;
+    font-weight: 600; font-size: 12px; min-width: 58px; text-align: center;
+  }
+  .time-badge.paused { background: #FCEBEB; color: #A32D2D; }
+  .schedule-info { flex: 1; }
+  .schedule-info .title { font-weight: 600; font-size: 13px; }
+  .schedule-info .desc { font-size: 11px; color: #888780; margin-top: 2px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .status-dot.active { background: #1D9E75; box-shadow: 0 0 0 3px rgba(29,158,117,0.2); }
+  .status-dot.paused { background: #b4b2a9; }
+
+  /* Task list */
+  .task-list { list-style: none; }
+  .task-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 0; border-bottom: 1px solid #f5f3ee;
+  }
+  .task-item:last-child { border-bottom: none; }
+  .task-check {
+    width: 18px; height: 18px; border: 2px solid #d3d1c7;
+    border-radius: 5px; flex-shrink: 0; cursor: pointer;
+  }
+  .task-check.done { background: #3B6D11; border-color: #3B6D11; position: relative; }
+  .task-check.done::after { content: '✓'; color: white; position: absolute; top: -2px; left: 2px; font-size: 12px; }
+  .task-text { font-size: 13px; }
+  .task-text.done { text-decoration: line-through; color: #b4b2a9; }
+  .task-time { margin-left: auto; font-size: 10px; color: #888780; background: #f5f3ee; padding: 3px 8px; border-radius: 6px; }
+
+  /* Novel cards */
+  .novel-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  @media (max-width: 768px) { .novel-grid { grid-template-columns: 1fr; } }
+  .novel-card {
+    background: linear-gradient(135deg, #FBEAF0 0%, #ffffff 100%);
+    border: 1px solid #f4c0d1; border-radius: 10px; padding: 14px;
+  }
+  .novel-card h4 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  .novel-stats { display: flex; gap: 8px; margin-top: 8px; }
+  .novel-stat { flex: 1; background: white; padding: 6px; border-radius: 6px; text-align: center; }
+  .novel-stat .v { font-size: 14px; font-weight: 700; color: #993556; }
+  .novel-stat .l { font-size: 9px; color: #888780; }
+
+  /* Inspiration */
+  .quick-input { display: flex; gap: 8px; margin-top: 10px; }
+  .quick-input input {
+    flex: 1; padding: 9px 12px; border: 1px solid #ece9e2;
+    border-radius: 8px; font-size: 12px; font-family: inherit;
+  }
+  .quick-input input:focus { outline: none; border-color: #3B6D11; }
+
+  .inspiration-list { max-height: 200px; overflow-y: auto; }
+  .inspiration-item {
+    padding: 8px 0; border-bottom: 1px solid #f5f3ee;
+    font-size: 12px; display: flex; gap: 8px;
+  }
+  .inspiration-item:last-child { border-bottom: none; }
+  .inspiration-time { color: #888780; font-size: 10px; min-width: 120px; }
+  .inspiration-content { color: #2c2c2a; }
+
+  /* Pipeline */
+  .pipeline { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+  @media (max-width: 768px) { .pipeline { grid-template-columns: repeat(2, 1fr); } }
+  .pipeline-step {
+    text-align: center; padding: 14px 6px;
+    background: #fafaf5; border-radius: 10px; border: 1px solid #ece9e2;
+  }
+  .pipeline-step .num {
+    width: 24px; height: 24px; background: #3B6D11; color: white;
+    border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 6px; font-weight: 700; font-size: 12px;
+  }
+  .pipeline-step .label { font-size: 11px; font-weight: 600; }
+  .pipeline-step .sub { font-size: 9px; color: #888780; margin-top: 2px; }
+
+  /* News items */
+  .news-content {
+    background: #fafaf5; border-radius: 10px; padding: 16px;
+    font-size: 13px; line-height: 1.8; max-height: 500px; overflow-y: auto;
+  }
+  .news-content h1 { font-size: 16px; font-weight: 700; margin-bottom: 12px; color: #2c2c2a; }
+  .news-content h2 { font-size: 14px; font-weight: 600; margin: 12px 0 8px; color: #3B6D11; }
+  .news-content li { margin-bottom: 6px; }
+  .news-content a { color: #3B6D11; text-decoration: none; }
+
+  /* Job table */
+  .job-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .job-table th { background: #fafaf5; padding: 8px 10px; text-align: left; font-weight: 600; color: #444441; border-bottom: 2px solid #ece9e2; }
+  .job-table td { padding: 7px 10px; border-bottom: 1px solid #f5f3ee; }
+  .job-table tr:hover { background: #fafaf5; }
+  .stage-badge {
+    display: inline-block; padding: 2px 8px; border-radius: 6px;
+    font-size: 11px; font-weight: 500;
+  }
+  .stage-badge.applied { background: #E1F5EE; color: #0F6E56; }
+  .stage-badge.interviewing { background: #FFF8F0; color: #BA7517; }
+  .stage-badge.rejected { background: #FCEBEB; color: #A32D2D; }
+  .stage-badge.offered { background: #EAF3DE; color: #3B6D11; }
+
+  /* Income */
+  .income-stream {
+    background: linear-gradient(135deg, #EEEDFE 0%, #ffffff 100%);
+    border: 1px solid #cecbf6; border-radius: 10px; padding: 14px; margin-bottom: 10px;
+  }
+  .income-stream h4 { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .income-meta { display: flex; gap: 14px; font-size: 11px; color: #444441; margin-top: 8px; }
+  .income-meta div strong { color: #534AB7; }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 30px 16px; color: #888780; }
+  .empty .icon { font-size: 28px; margin-bottom: 6px; opacity: 0.4; }
+  .empty .text { font-size: 12px; }
+
+  /* Alert */
+  .alert {
+    background: #FFF8F0; border: 1px solid #FAC775; border-radius: 10px;
+    padding: 12px 16px; display: flex; gap: 10px; margin-bottom: 14px;
+  }
+  .alert .icon { color: #BA7517; font-size: 16px; flex-shrink: 0; }
+  .alert .body { font-size: 12px; color: #444441; line-height: 1.6; }
+  .alert .body strong { color: #BA7517; }
+
+  /* Loading overlay */
+  .loading-overlay {
+    position: fixed; top: 0; left: 260px; right: 0; bottom: 0;
+    background: rgba(245,245,240,0.9); display: flex; align-items: center;
+    justify-content: center; z-index: 100; font-size: 14px; color: #888780;
+  }
+  .loading-overlay.hidden { display: none; }
+  .spinner { width: 24px; height: 24px; border: 3px solid #ece9e2; border-top-color: #3B6D11; border-radius: 50%; animation: spin 0.6s linear infinite; margin-right: 10px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Refresh button animation */
+  .btn.refreshing { opacity: 0.6; pointer-events: none; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- =================== Sidebar =================== -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="name">谢耳朵</div>
+      <div class="role">个人工作台 · 实时数据版</div>
+      <div class="meta">
+        <span class="meta-pill">5 模块</span>
+        <span class="meta-pill">3 自动化</span>
+      </div>
+    </div>
+
+    <ul class="nav-list">
+      <li class="nav-item active" data-target="home">
+        <div class="nav-icon">🏠</div><span>工作台首页</span>
+      </li>
+      <li class="nav-item" data-target="job">
+        <div class="nav-icon">🎯</div><span>每日求职投递</span>
+        <span class="nav-badge">9:00</span>
+      </li>
+      <li class="nav-item" data-target="novel">
+        <div class="nav-icon">📖</div><span>小说创作工坊</span>
+      </li>
+      <li class="nav-item" data-target="news">
+        <div class="nav-icon">📡</div><span>科技资讯雷达</span>
+        <span class="nav-badge">8:00</span>
+      </li>
+      <li class="nav-item" data-target="factory">
+        <div class="nav-icon">🎬</div><span>AI 漫剧工场</span>
+      </li>
+      <li class="nav-item" data-target="income">
+        <div class="nav-icon">💰</div><span>被动收入探索</span>
+      </li>
+    </ul>
+
+    <div class="sidebar-footer">
+      <strong>📌 快速指令</strong>
+      "灵感：xxx" → 记录灵感<br>
+      "番茄数据" → 数据看板<br>
+      "改编成短剧" → 短剧脚本<br>
+      "生成分镜" → 分镜脚本<br>
+      "AI 绘画提示词" → 画面提示<br>
+      "被动收入调研" → 调研报告
+    </div>
+
+    <div id="server-status" class="server-status disconnected">
+      <span id="mode-label">本地模式</span>：数据服务器未连接<br>请运行 start.bat 启动服务器
+    </div>
+  </aside>
+
+  <!-- =================== Main =================== -->
+  <main class="main">
+    <div id="loading-overlay" class="loading-overlay hidden">
+      <div class="spinner"></div><span>正在加载数据...</span>
+    </div>
+
+    <div class="topbar">
+      <div>
+        <h1 id="page-title">工作台首页</h1>
+        <div class="date" id="page-date"></div>
+      </div>
+      <div class="actions">
+        <button class="btn" id="btn-refresh" onclick="refreshAll()">🔄 刷新数据</button>
+        <button class="btn btn-primary" onclick="alert('请在对话中告诉 AI 执行具体任务')">+ 新建任务</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- ============== Home ============== -->
+      <section id="home" class="module-section active">
+        <div class="hero">
+          <h2>谢耳朵，欢迎回来</h2>
+          <p id="hero-desc">工作台已连接数据服务器，实时展示最新数据。</p>
+          <div class="hero-stats">
+            <div class="hero-stat">自动化 <strong>3</strong> 活跃</div>
+            <div class="hero-stat">技能 <strong>6</strong> 可用</div>
+            <div class="hero-stat" id="hero-jobs">已投递 <strong>--</strong></div>
+            <div class="hero-stat" id="hero-followups">需跟进 <strong>--</strong></div>
+          </div>
+        </div>
+
+        <div class="alert">
+          <div class="icon">⚠</div>
+          <div class="body">
+            <strong>需要你手动处理：</strong><br>
+            ① 企业微信连接器未连接 — 简报推送暂不可用<br>
+            ② 简历文件未提供 — 求职简历定制暂无法执行
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="metric">
+            <div class="label">今日已投递</div>
+            <div class="value" id="metric-jobs-today">--</div>
+            <div class="delta">从求职台账实时读取</div>
+          </div>
+          <div class="metric">
+            <div class="label">需跟进岗位</div>
+            <div class="value" id="metric-followups">--</div>
+            <div class="delta">跟进日期 ≤ 今天</div>
+          </div>
+          <div class="metric">
+            <div class="label">今日简报</div>
+            <div class="value" id="metric-news">--</div>
+            <div class="delta">8:00 自动采集</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3><span class="h-icon">⏰</span> 今日自动化时间表</h3>
+          <div class="schedule-item">
+            <div class="time-badge">08:00</div>
+            <div class="schedule-info">
+              <div class="title">每日科技资讯简报</div>
+              <div class="desc">采集 36氪/虎嗅/InfoQ/机器之心 → 生成简报文件</div>
+            </div>
+            <div class="status-dot active"></div>
+          </div>
+          <div class="schedule-item">
+            <div class="time-badge paused">08:10</div>
+            <div class="schedule-info">
+              <div class="title">简报推送微信</div>
+              <div class="desc">企业微信连接器未连接</div>
+            </div>
+            <div class="status-dot paused"></div>
+          </div>
+          <div class="schedule-item">
+            <div class="time-badge">09:00</div>
+            <div class="schedule-info">
+              <div class="title">每日求职搜索与整理</div>
+              <div class="desc">猎聘/51job/BOSS → 更新台账 → 生成报告</div>
+            </div>
+            <div class="status-dot active"></div>
+          </div>
+          <div class="schedule-item">
+            <div class="time-badge">09:30</div>
+            <div class="schedule-info">
+              <div class="title">每日求职跟进提醒</div>
+              <div class="desc">读取台账 → 生成跟进清单</div>
+            </div>
+            <div class="status-dot active"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3><span class="h-icon">⚡</span> 最新灵感速记（实时）</h3>
+          <div id="home-inspiration-preview" class="inspiration-list">
+            <div class="empty"><div class="icon">💭</div><div class="text">灵感速记本加载中...</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============== Job ============== -->
+      <section id="job" class="module-section">
+        <div class="card">
+          <h3><span class="h-icon">🎯</span> 每日 9:00 自动投递任务</h3>
+          <p style="font-size:12px; color:#888780; margin-bottom:10px;">每天早上 9:00 自动执行：搜索 → 筛选 → 简历建议 → 更新台账 → 生成报告</p>
+        </div>
+
+        <div class="card">
+          <h3><span class="h-icon">📋</span> 目标岗位（共 5 类）</h3>
+          <div class="grid-2">
+            <div class="metric"><div class="label">① SAP HCM 实施顾问</div><div class="value" style="font-size:16px;">猎聘 · 51job · BOSS</div></div>
+            <div class="metric"><div class="label">② SAP HCM 项目经理</div><div class="value" style="font-size:16px;">猎聘 · 51job · BOSS</div></div>
+            <div class="metric"><div class="label">③ SAP HR 项目经理</div><div class="value" style="font-size:16px;">猎聘 · 51job · BOSS</div></div>
+            <div class="metric"><div class="label">④ HRIS 项目经理</div><div class="value" style="font-size:16px;">猎聘 · 51job · BOSS</div></div>
+            <div class="metric" style="grid-column:1/-1;"><div class="label">⑤ 数字化专家</div><div class="value" style="font-size:16px;">猎聘 · 51job · BOSS</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3><span class="h-icon">📊</span> 求职台账（实时数据）</h3>
+          <div id="job-ledger-content">
+            <div class="empty"><div class="icon">📭</div><div class="text">台账数据加载中...</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3><span class="h-icon">📌</span> 需跟进的岗位</h3>
+          <div id="job-followups-content">
+            <div class="empty"><div class="icon">🔔</div><div class="text">跟进数据加载中...</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============== Novel ============== -->
+      <section id="novel" class="module-section">
+        <div class="card">
+          <h3><span class="h-icon">⚡</span> 灵感快速记录</h3>
+          <p style="font-size:12px; color:#888780;" id="inspiration-hint">输入灵感内容，点击保存 → 直接写入 <code>我的小说灵感.txt</code></p>
+          <div class="quick-input">
+            <input type="text" id="inspiration-input" placeholder="输入灵感内容...">
+            <button class="btn btn-primary" onclick="saveInspiration()">保存</button>
+          </div>
+          <div id="inspiration-feedback" style="margin-top:8px; font-size:11px; color:#3B6D11;"></div>
+        </div>
+
+        <div class="card">
+          <h3><span class="h-icon">📝</span> 灵感速记本（实时）</h3>
+          <div id="novel-inspiration-list" class="inspiration-list">
+            <div class="empty"><div class="icon">💭</div><div class="text">灵感数据加载中...</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3><span class="h-icon">📚</span> 我的 4 本小说（番茄平台）</h3>
+          <p style="font-size:12px; color:#888780; margin-bottom:10px;">粘贴番茄数据到 WorkBuddy 对话中，AI 会自动生成看板</p>
+          <div class="novel-grid">
+            <div class="novel-card"><h4>《小说一》</h4><p style="font-size:11px;color:#888780;">状态：连载中</p><div class="novel-stats"><div class="novel-stat"><div class="v">--</div><div class="l">阅读</div></div><div class="novel-stat"><div class="v">--</div><div class="l">收藏</div></div><div class="novel-stat"><div class="v">--</div><div class="l">评论</div></div></div></div>
+            <div class="novel-card"><h4>《小说二》</h4><p style="font-size:11px;color:#888780;">状态：连载中</p><div class="novel-stats"><div class="novel-stat"><div class="v">--</div><div class="l">阅读</div></div><div class="novel-stat"><div class="v">--</div><div class="l">收藏</div></div><div class="novel-stat"><div class="v">--</div><div class="l">评论</div></div></div></div>
+            <div class="novel-card"><h4>《小说三》</h4><p style="font-size:11px;color:#888780;">状态：连载中</p><div class="novel-stats"><div class="novel-stat"><div class="v">--</div><div class="l">阅读</div></div><div class="novel-stat"><div class="v">--</div><div class="l">收藏</div></div><div class="novel-stat"><div class="v">--</div><div class="l">评论</div></div></div></div>
+            <div class="novel-card"><h4>《小说四》</h4><p style="font-size:11px;color:#888780;">状态：连载中</p><div class="novel-stats"><div class="novel-stat"><div class="v">--</div><div class="l">阅读</div></div><div class="novel-stat"><div class="v">--</div><div class="l">收藏</div></div><div class="novel-stat"><div class="v">--</div><div class="l">评论</div></div></div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============== News ============== -->
+      <section id="news" class="module-section">
+        <div class="card">
+          <h3><span class="h-icon">📡</span> 今日简报状态</h3>
+          <div class="grid-2">
+            <div class="metric">
+              <div class="label">8:00 自动采集</div>
+              <div class="value" id="news-gen-status" style="font-size:16px;">● 运行中</div>
+              <div class="delta">每天 8:00 自动生成 今日科技早餐.md</div>
+            </div>
+            <div class="metric">
+              <div class="label">8:10 推送微信</div>
+              <div class="value" style="font-size:16px; color:#A32D2D;">● 已暂停</div>
+              <div class="delta">企业微信连接器未连接</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3><span class="h-icon">📰</span> 今日科技早餐（实时读取）</h3>
+          <div id="news-today-content" class="news-content">
+            <div class="empty"><div class="icon">📡</div><div class="text">简报数据加载中...</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3><span class="h-icon">📂</span> 历史简报列表</h3>
+          <div id="news-history-list">
+            <div class="empty"><div class="icon">📚</div><div class="text">历史简报加载中...</div></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3><span class="h-icon">📌</span> 信息源</h3>
+          <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:12px;">
+            <div class="metric"><div class="label">36氪</div><div class="value" style="font-size:12px;">头条新闻</div></div>
+            <div class="metric"><div class="label">虎嗅</div><div class="value" style="font-size:12px;">深度评论</div></div>
+            <div class="metric"><div class="label">InfoQ</div><div class="value" style="font-size:12px;">开发者</div></div>
+            <div class="metric"><div class="label">机器之心</div><div class="value" style="font-size:12px;">AI专业</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============== AI Factory ============== -->
+      <section id="factory" class="module-section">
+        <div class="card">
+          <h3><span class="h-icon">🎬</span> 小说 → 漫剧/短剧 全流程管线</h3>
+          <p style="font-size:12px; color:#888780; margin-bottom:12px;">最终目标：成立 OPC，制作 AI 漫剧和 AI 短剧</p>
+          <div class="pipeline">
+            <div class="pipeline-step"><div class="num">1</div><div class="label">小说章节</div><div class="sub">原始素材</div></div>
+            <div class="pipeline-step"><div class="num">2</div><div class="label">短剧剧本</div><div class="sub">3-5分钟</div></div>
+            <div class="pipeline-step"><div class="num">3</div><div class="label">分镜脚本</div><div class="sub">镜头级</div></div>
+            <div class="pipeline-step"><div class="num">4</div><div class="label">AI画面</div><div class="sub">MJ/SD</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3><span class="h-icon">🛠️</span> 3 个生产技能</h3>
+          <div class="grid-3">
+            <div class="metric"><div class="label">① 小说转剧本</div><div class="value" style="font-size:12px;">novel-to-script</div><div class="delta">"改编成短剧"</div></div>
+            <div class="metric"><div class="label">② 生成分镜</div><div class="value" style="font-size:12px;">storyboard</div><div class="delta">"生成分镜脚本"</div></div>
+            <div class="metric"><div class="label">③ 绘画提示词</div><div class="value" style="font-size:12px;">ai-art-prompt</div><div class="delta">"AI绘画提示词"</div></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3><span class="h-icon">🎯</span> OPC 路线图</h3>
+          <ul style="font-size:12px; line-height:2; padding-left:18px;">
+            <li><strong>第1周：</strong>选定1本小说，挑选适合漫剧化的章节</li>
+            <li><strong>第2-4周：</strong>完成3-5分钟样片全流程</li>
+            <li><strong>第2月：</strong>B站/抖音发布样片，测试市场</li>
+            <li><strong>第3月：</strong>根据数据决定方向</li>
+            <li><strong>第4-6月：</strong>稳定产出，注册OPC</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ============== Income ============== -->
+      <section id="income" class="module-section">
+        <div class="card">
+          <h3><span class="h-icon">💰</span> 被动收入四大方向</h3>
+          <div class="income-stream"><h4>① 数字产品销售</h4><p style="font-size:11px;color:#888780;">专业知识打包成可下载产品</p><div class="income-meta"><div><strong>SAP HR 流程指南</strong></div><div><strong>Notion 模板包</strong></div><div><strong>AI提示词包</strong></div></div><p style="font-size:10px;color:#534AB7;margin-top:6px;">启动难度 ★★☆ | 月收益 ¥200-3000</p></div>
+          <div class="income-stream"><h4>② 内容创作变现</h4><p style="font-size:11px;color:#888780;">小说 + AI → 短视频变现</p><div class="income-meta"><div><strong>AI漫剧</strong></div><div><strong>AI短剧</strong></div><div><strong>拆书视频</strong></div></div><p style="font-size:10px;color:#534AB7;margin-top:6px;">启动难度 ★★★ | 月收益 ¥0-10000+</p></div>
+          <div class="income-stream"><h4>③ 自动化服务</h4><p style="font-size:11px;color:#888780;">SAP HR经验产品化</p><div class="income-meta"><div><strong>简历优化</strong></div><div><strong>HR流程咨询</strong></div><div><strong>SAP答疑机器人</strong></div></div><p style="font-size:10px;color:#534AB7;margin-top:6px;">启动难度 ★★★★ | 月收益 ¥500-5000</p></div>
+          <div class="income-stream"><h4>④ 联盟营销</h4><p style="font-size:11px;color:#888780;">推荐课程/工具赚佣金</p><div class="income-meta"><div><strong>SAP课程</strong></div><div><strong>Notion联盟</strong></div><div><strong>AI工具</strong></div></div><p style="font-size:10px;color:#534AB7;margin-top:6px;">启动难度 ★☆☆ | 月收益 ¥100-2000</p></div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<script>
+// ===== 环境检测：本地API模式 vs 云端静态模式 =====
+const IS_LOCAL = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+const API_BASE = 'http://localhost:8765';
+const DATA_FILE = 'data.json';
+let serverConnected = false;
+let cachedData = null; // 云端模式的缓存数据
+
+// ===== Date display =====
+const now = new Date();
+const weekdays = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+const dateStr = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0') + ' ' + weekdays[now.getDay()];
+document.getElementById('page-date').textContent = dateStr;
+
+// ===== Navigation =====
+const navItems = document.querySelectorAll('.nav-item');
+const sections = document.querySelectorAll('.module-section');
+const pageTitle = document.getElementById('page-title');
+const titles = { home:'工作台首页', job:'每日求职投递', novel:'小说创作工坊', news:'科技资讯雷达', factory:'AI漫剧工场', income:'被动收入探索' };
+
+navItems.forEach(item => {
+  item.addEventListener('click', () => {
+    navItems.forEach(n => n.classList.remove('active'));
+    item.classList.add('active');
+    const target = item.dataset.target;
+    sections.forEach(s => s.classList.remove('active'));
+    document.getElementById(target).classList.add('active');
+    pageTitle.textContent = titles[target];
+  });
+});
+
+// ===== 数据获取：根据环境选择API或静态JSON =====
+async function fetchData() {
+  if (IS_LOCAL) {
+    // 本地模式：通过API获取实时数据
+    const data = await apiFetch('/api/dashboard');
+    if (data) {
+      serverConnected = true;
+      updateServerStatus(true);
+      return data;
+    }
+    serverConnected = false;
+    updateServerStatus(false);
+    return null;
+  } else {
+    // 云端模式：读取静态data.json
+    try {
+      // 添加时间戳防止浏览器缓存
+      const resp = await fetch(DATA_FILE + '?t=' + Date.now(), { signal: AbortSignal.timeout(8000) });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const data = await resp.json();
+      serverConnected = true;
+      updateServerStatus(true, 'cloud');
+      cachedData = data;
+      return data;
+    } catch (e) {
+      serverConnected = false;
+      updateServerStatus(false, 'cloud');
+      return null;
+    }
+  }
+}
+
+function updateServerStatus(connected, mode = IS_LOCAL ? 'local' : 'cloud') {
+  const el = document.getElementById('server-status');
+  const label = document.getElementById('mode-label');
+  if (mode === 'local') {
+    label.textContent = '本地模式';
+  } else {
+    label.textContent = '云端模式';
+  }
+  if (connected) {
+    el.className = 'server-status connected';
+    if (mode === 'local') {
+      el.innerHTML = `<span id="mode-label">本地模式</span>：服务器已连接<br>数据实时更新中`;
+    } else {
+      const lastUpdate = cachedData?.status?.timestamp ? new Date(cachedData.status.timestamp).toLocaleString('zh-CN') : '--';
+      el.innerHTML = `<span id="mode-label">云端模式</span>：数据已加载<br>最后更新: ${lastUpdate}`;
+    }
+  } else {
+    el.className = 'server-status disconnected';
+    if (mode === 'local') {
+      el.innerHTML = `<span id="mode-label">本地模式</span>：服务器未连接<br>请双击桌面图标启动`;
+    } else {
+      el.innerHTML = `<span id="mode-label">云端模式</span>：data.json加载失败<br>请等待数据同步`;
+    }
+  }
+}
+
+// ===== Render Markdown (simple) =====
+function renderMd(text) {
+  if (!text) return '<div class="empty"><div class="icon">📭</div><div class="text">暂无内容</div></div>';
+  let html = text
+    .replace(/^### (.*)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.*)$/gm, '<h2>$1</h2>')
+    .replace(/^# (.*)$/gm, '<h1>$1</h1>')
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/^- (.*)$/gm, '<li>$1</li>')
+    .replace(/(<li>.*<\/li>)/g, '<ul>$1</ul>')
+    .replace(/\n\n/g, '<br><br>')
+    .replace(/\n/g, '<br>');
+  return html;
+}
+
+// ===== Refresh All Data =====
+async function refreshAll() {
+  const overlay = document.getElementById('loading-overlay');
+  const btn = document.getElementById('btn-refresh');
+  overlay.classList.remove('hidden');
+  btn.classList.add('refreshing');
+
+  const data = await fetchData();
+  if (data) {
+    renderHome(data);
+    renderJobLedger(data.job_ledger);
+    renderFollowups(data.followups);
+    renderInspiration(data.inspiration);
+    renderNewsToday(data.news_today);
+  } else {
+    renderOffline();
+  }
+
+  overlay.classList.add('hidden');
+  btn.classList.remove('refreshing');
+}
+
+// ===== Render Functions =====
+function renderHome(data) {
+  if (!data) return;
+  const ledger = data.job_ledger || { count: 0 };
+  const followups = data.followups || { count: 0 };
+  const news = data.news_today || {};
+
+  document.getElementById('hero-jobs').innerHTML = `已投递 <strong>${ledger.count}</strong>`;
+  document.getElementById('hero-followups').innerHTML = `需跟进 <strong>${followups.count}</strong>`;
+  document.getElementById('metric-jobs-today').textContent = ledger.count || '0';
+  document.getElementById('metric-followups').textContent = followups.count || '0';
+  document.getElementById('metric-news').textContent = news.found ? news.date : '待生成';
+
+  // Inspiration preview on home
+  const insp = data.inspiration || { items: [] };
+  const previewEl = document.getElementById('home-inspiration-preview');
+  if (insp.items && insp.items.length > 0) {
+    const recent = insp.items.slice(-5).reverse();
+    previewEl.innerHTML = recent.map(i =>
+      `<div class="inspiration-item"><div class="inspiration-time">${i.time}</div><div class="inspiration-content">${i.content}</div></div>`
+    ).join('');
+  } else {
+    previewEl.innerHTML = '<div class="empty"><div class="icon">💭</div><div class="text">还没有灵感记录，输入"灵感：xxx"开始吧</div></div>';
+  }
+}
+
+function renderJobLedger(ledger) {
+  const el = document.getElementById('job-ledger-content');
+  if (!ledger || !ledger.found || ledger.count === 0) {
+    el.innerHTML = '<div class="empty"><div class="icon">📭</div><div class="text">台账暂无数据。明天9:00自动化执行后将填充记录。</div></div>';
+    return;
+  }
+  let tableHtml = '<table class="job-table"><thead><tr>';
+  const headers = ['公司名称','岗位名称','投递日期','下次跟进日期','当前阶段','备注'];
+  headers.forEach(h => tableHtml += `<th>${h}</th>`);
+  tableHtml += '</tr></thead><tbody>';
+  ledger.rows.forEach(row => {
+    tableHtml += '<tr>';
+    headers.forEach(h => {
+      let val = row[h] || '--';
+      if (h === '当前阶段') {
+        let cls = 'applied';
+        if (val.includes('面试')) cls = 'interviewing';
+        if (val.includes('拒绝') || val.includes('未通过')) cls = 'rejected';
+        if (val.includes('offer') || val.includes('录用')) cls = 'offered';
+        val = `<span class="stage-badge ${cls}">${val}</span>`;
+      }
+      tableHtml += `<td>${val}</td>`;
+    });
+    tableHtml += '</tr>';
+  });
+  tableHtml += '</tbody></table>';
+  el.innerHTML = tableHtml;
+}
+
+function renderFollowups(followups) {
+  const el = document.getElementById('job-followups-content');
+  if (!followups || followups.count === 0) {
+    el.innerHTML = '<div class="empty"><div class="icon">✅</div><div class="text">今天没有需要跟进的岗位。</div></div>';
+    return;
+  }
+  el.innerHTML = `<p style="font-size:12px;color:#A32D2D;font-weight:600;margin-bottom:10px;">⚠ 今天需要跟进以下 ${followups.count} 个岗位：</p>`;
+  followups.items.forEach(item => {
+    el.innerHTML += `<div style="padding:6px 0;font-size:13px;border-bottom:1px solid #f5f3ee;">
+      📌 <strong>${item['公司名称'] || '--'}</strong> — ${item['岗位名称'] || '--'}
+      <span style="color:#888780;margin-left:8px;">跟进日期: ${item['下次跟进日期'] || '--'}</span>
+    </div>`;
+  });
+}
+
+function renderInspiration(insp) {
+  const el = document.getElementById('novel-inspiration-list');
+  if (!insp || !insp.found || insp.count === 0) {
+    el.innerHTML = '<div class="empty"><div class="icon">💭</div><div class="text">还没有灵感记录，输入"灵感：xxx"开始吧</div></div>';
+    return;
+  }
+  const recent = insp.items.slice().reverse();
+  el.innerHTML = recent.map(i =>
+    `<div class="inspiration-item"><div class="inspiration-time">${i.time}</div><div class="inspiration-content">${i.content}</div></div>`
+  ).join('');
+}
+
+function renderNewsToday(news) {
+  const el = document.getElementById('news-today-content');
+  if (!news || !news.found) {
+    el.innerHTML = `<div class="empty"><div class="icon">📡</div><div class="text">${news?.message || '今日简报尚未生成，每天早上8:00自动采集。'}</div></div>`;
+    return;
+  }
+  el.innerHTML = renderMd(news.content);
+  document.getElementById('metric-news').textContent = news.date;
+  document.getElementById('news-gen-status').textContent = `● ${news.date} 已生成`;
+  document.getElementById('news-gen-status').style.color = '#1D9E75';
+}
+
+function renderOffline() {
+  document.getElementById('metric-jobs-today').textContent = '--';
+  document.getElementById('metric-followups').textContent = '--';
+  document.getElementById('metric-news').textContent = '--';
+  document.getElementById('job-ledger-content').innerHTML = '<div class="empty"><div class="icon">⚠</div><div class="text">服务器未连接，无法读取数据。请双击桌面图标启动。</div></div>';
+  document.getElementById('job-followups-content').innerHTML = '<div class="empty"><div class="icon">⚠</div><div class="text">服务器未连接</div></div>';
+  document.getElementById('novel-inspiration-list').innerHTML = '<div class="empty"><div class="icon">⚠</div><div class="text">服务器未连接</div></div>';
+  document.getElementById('news-today-content').innerHTML = '<div class="empty"><div class="icon">⚠</div><div class="text">服务器未连接</div></div>';
+  document.getElementById('home-inspiration-preview').innerHTML = '<div class="empty"><div class="icon">⚠</div><div class="text">服务器未连接</div></div>';
+}
+
+// ===== Save Inspiration =====
+async function saveInspiration() {
+  const input = document.getElementById('inspiration-input');
+  const feedback = document.getElementById('inspiration-feedback');
+  const value = input.value.trim();
+  if (!value) {
+    feedback.textContent = '请输入灵感内容';
+    feedback.style.color = '#A32D2D';
+    return;
+  }
+
+  if (IS_LOCAL) {
+    // 本地模式：调用API写入本地文件
+    try {
+      const resp = await fetch(API_BASE + `/api/inspiration/add?content=${encodeURIComponent(value)}`);
+      const result = await resp.json();
+      if (result && result.success) {
+        feedback.textContent = `✓ 已保存到本地文件: ${value}`;
+        feedback.style.color = '#3B6D11';
+        input.value = '';
+        refreshAll();
+      } else {
+        feedback.textContent = '保存失败，请在对话中使用"灵感：xxx"';
+        feedback.style.color = '#A32D2D';
+      }
+    } catch (e) {
+      feedback.textContent = '本地服务器未连接，请先启动';
+      feedback.style.color = '#A32D2D';
+    }
+  } else {
+    // 云端模式：写入localStorage + 引导用户在WorkBuddy中保存
+    const now = new Date();
+    const timeStr = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0') + '-' + String(now.getDate()).padStart(2,'0') + ' ' + String(now.getHours()).padStart(2,'0') + ':' + String(now.getMinutes()).padStart(2,'0');
+    const localInsp = JSON.parse(localStorage.getItem('cloud_inspiration') || '[]');
+    localInsp.push({ time: timeStr, content: value });
+    localStorage.setItem('cloud_inspiration', JSON.stringify(localInsp));
+    feedback.innerHTML = `✓ 灵感已暂存到浏览器 <span style="color:#BA7517;">（⚠ 仅本地暂存，请在WorkBuddy对话中输入"灵感：${value}"永久保存）</span>`;
+    feedback.style.color = '#3B6D11';
+    input.value = '';
+    // 将localStorage灵感合并到页面显示
+    mergeLocalInspiration();
+  }
+}
+document.getElementById('inspiration-input').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') saveInspiration();
+});
+
+// ===== 合并localStorage灵感到页面显示（云端模式） =====
+function mergeLocalInspiration() {
+  if (IS_LOCAL) return; // 本地模式不需要
+  const localInsp = JSON.parse(localStorage.getItem('cloud_inspiration') || '[]');
+  if (localInsp.length === 0) return;
+  // 合并到灵感列表
+  const novelListEl = document.getElementById('novel-inspiration-list');
+  const homeListEl = document.getElementById('home-inspiration-preview');
+  // 追加localStorage灵感到现有列表（标记为本地暂存）
+  localInsp.forEach(i => {
+    const itemHtml = `<div class="inspiration-item"><div class="inspiration-time">${i.time} <span style="color:#BA7517;font-size:9px;">[暂存]</span></div><div class="inspiration-content">${i.content}</div></div>`;
+    if (novelListEl) novelListEl.innerHTML += itemHtml;
+    if (homeListEl && homeListEl.querySelector('.inspiration-item')) homeListEl.innerHTML += itemHtml;
+  });
+}
+
+// ===== 初始加载时设置云端提示 =====
+if (!IS_LOCAL) {
+  document.getElementById('inspiration-hint').innerHTML = '输入灵感内容暂存到浏览器，同时在 WorkBuddy 对话中输入 <code>"灵感：xxx"</code> 永久保存';
+}
+
+// ===== Auto-refresh =====
+let refreshTimer;
+function startAutoRefresh() {
+  refreshTimer = setInterval(() => refreshAll(), 60000);
+}
+
+// ===== Initial Load =====
+refreshAll();
+startAutoRefresh();
+if (!IS_LOCAL) mergeLocalInspiration();
+</script>
+</body>
+</html>
